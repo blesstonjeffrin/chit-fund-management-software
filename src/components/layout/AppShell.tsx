@@ -253,7 +253,7 @@ export function AppShell({
               </div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-bold text-[#182230] truncate">{activeNav.label}</h1>
-                {import.meta.env.DEV && isDevPreview && (
+                {isDevPreview && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40 shrink-0">
                     DEVELOPMENT PREVIEW MODE
                   </span>
@@ -262,7 +262,18 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Admin Dashboard Quick Button */}
+            <button
+              type="button"
+              onClick={() => onNavigate('dashboard')}
+              title="Open Admin Dashboard"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#14243A] hover:bg-[#244A73] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5 text-[#7AB8FF] shrink-0" />
+              <span>Admin</span>
+            </button>
+
             {/* Global Search */}
             <div className="relative hidden md:block w-64 lg:w-72">
               <Search className="w-3.5 h-3.5 text-[#758195] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -392,13 +403,31 @@ export function AppShell({
                     className="w-full px-3.5 py-2 text-left text-xs text-[#D94B4B] hover:bg-[#FEF2F2] flex items-center gap-2 cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    Sign Out
+                    {isDevPreview ? 'Exit Preview / Sign In' : 'Sign Out'}
                   </button>
                 </div>
               )}
             </div>
           </div>
         </header>
+
+        {/* Preview Mode Notice */}
+        {isDevPreview && (
+          <div className="bg-[#FEF3C7]/70 border-b border-[#F59E0B]/30 px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#92400E] no-print">
+            <span>
+              <strong>DEVELOPMENT PREVIEW MODE:</strong>{' '}
+              {import.meta.env.DEV
+                ? 'Direct local preview active without sign-in.'
+                : 'Read-only sample data preview. Real customer records, transactions, and database writes are protected.'}
+            </span>
+            <button
+              onClick={() => void logout()}
+              className="underline font-semibold hover:text-[#14243A] cursor-pointer"
+            >
+              Administrator Sign In
+            </button>
+          </div>
+        )}
 
         {/* Demo Data Notice */}
         {hasDemoData && (

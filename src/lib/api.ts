@@ -1,3 +1,5 @@
+import { getDevPreviewFallbackResponse } from './devPreviewFallback';
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -6,12 +8,38 @@ export class ApiError extends Error {
   }
 }
 
+let previewModeActive = false;
+
+export function setApiPreviewMode(enabled: boolean): void {
+  previewModeActive = enabled;
+}
+
+export function isApiPreviewMode(): boolean {
+  return previewModeActive;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
-  const devHeaders: Record<string, string> = import.meta.env.DEV ? { 'X-Dev-Preview': '1' } : {};
+
+  // In production, preview mode is a strictly isolated read-only sample demo:
+  // never query live backend endpoints or expose real records / writes.
+  if (previewModeActive && !import.meta.env.DEV) {
+    if (method !== 'GET') {
+      throw new ApiError(
+        'Read-only preview mode: Sign in with administrator credentials to save or modify records.',
+        403,
+      );
+    }
+    const sample = getDevPreviewFallbackResponse<T>(path, method);
+    if (sample !== null) return sample;
+    throw new ApiError('Preview sample data is not available for this action.', 403);
+  }
+
+  const devHeaders: Record<string, string> =
+    import.meta.env.DEV && previewModeActive ? { 'X-Dev-Preview': '1' } : {};
 
   try {
     const res = await fetch(path, {
@@ -26,8 +54,7 @@ export async function apiRequest<T>(
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (import.meta.env.DEV && res.status >= 500) {
-        const { getDevPreviewFallbackResponse } = await import('./devPreviewFallback');
+      if (import.meta.env.DEV && previewModeActive && res.status >= 500) {
         const fallback = getDevPreviewFallbackResponse<T>(path, method);
         if (fallback !== null) return fallback;
       }
@@ -35,8 +62,7 @@ export async function apiRequest<T>(
     }
     return data as T;
   } catch (err) {
-    if (import.meta.env.DEV && !(err instanceof ApiError)) {
-      const { getDevPreviewFallbackResponse } = await import('./devPreviewFallback');
+    if (import.meta.env.DEV && previewModeActive && !(err instanceof ApiError)) {
       const fallback = getDevPreviewFallbackResponse<T>(path, method);
       if (fallback !== null) return fallback;
     }

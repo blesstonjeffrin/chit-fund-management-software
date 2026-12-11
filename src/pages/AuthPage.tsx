@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { LayoutDashboard, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import { Button, Card, ErrorBanner, InputField } from '@/components/ui/Primitives';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -67,17 +67,44 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-lg">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#14243A] text-white font-bold text-lg shadow-sm mb-3">
+    <div className="min-h-screen bg-[#F4F6F9] flex flex-col">
+      {/* Website Navigation Header */}
+      <header className="h-16 bg-white border-b border-[#E2E8F0] px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[#14243A] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
             CF
           </div>
-          <h1 className="text-xl font-bold text-[#182230]">ChitFlow Pro</h1>
-          <p className="text-xs text-[#758195] mt-1">
-            Commercial Chit Fund Management & Accounting Platform
-          </p>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-[#182230] truncate">ChitFlow Pro</div>
+            <div className="text-[10px] text-[#758195] truncate">
+              Commercial Chit Fund Management
+            </div>
+          </div>
         </div>
+
+        <nav className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={enterDevPreview}
+            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg bg-[#14243A] hover:bg-[#244A73] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5 text-[#7AB8FF] shrink-0" />
+            <span>Admin</span>
+          </button>
+        </nav>
+      </header>
+
+      <div className="flex-1 flex flex-col justify-center items-center p-4">
+        <div className="w-full max-w-lg">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#14243A] text-white font-bold text-lg shadow-sm mb-3">
+              CF
+            </div>
+            <h1 className="text-xl font-bold text-[#182230]">ChitFlow Pro</h1>
+            <p className="text-xs text-[#758195] mt-1">
+              Commercial Chit Fund Management & Accounting Platform
+            </p>
+          </div>
 
         {needsInitialSetup ? (
           <Card
@@ -222,14 +249,7 @@ export function AuthPage() {
         <p className="text-center text-[11px] text-[#758195] mt-4">
           All financial transactions use integer paise arithmetic and full audit logging.
         </p>
-
-        {import.meta.env.DEV && (
-          <div className="mt-4 flex justify-center">
-            <Button variant="secondary" size="sm" onClick={enterDevPreview}>
-              Admin (Development Preview) → Open Dashboard
-            </Button>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ import {
   UploadCloud,
   XCircle,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, isApiPreviewMode } from '@/lib/api';
 import {
   Badge,
   Button,
@@ -124,10 +124,18 @@ function uploadFileWithProgress(
   formData: FormData,
   onProgress: (pct: number) => void,
 ): Promise<unknown> {
+  if (isApiPreviewMode() && !import.meta.env.DEV) {
+    return Promise.reject(
+      new Error('Read-only preview mode: Sign in with administrator credentials to upload documents.'),
+    );
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/kyc/customers/${customerId}/documents`);
     xhr.withCredentials = true;
+    if (import.meta.env.DEV && isApiPreviewMode()) {
+      xhr.setRequestHeader('X-Dev-Preview', '1');
+    }
 
     xhr.upload.onprogress = (evt) => {
       if (evt.lengthComputable) {

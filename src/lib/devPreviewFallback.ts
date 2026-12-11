@@ -1,6 +1,7 @@
 import { BID_1L_STANDARD_SCHEDULE, BID_SCHEMES_DATA } from '@shared/bidChitData';
 import { FIXED_SCHEDULE_DATA, FIXED_SERIES_DATA } from '@shared/fixedChitData';
-import { DEFAULT_KYC_CATEGORIES } from '@shared/kycEngine';
+import { generateFixedRegistrationPreview } from '@shared/fixedChitEngine';
+import { DEFAULT_KYC_CATEGORIES, evaluateCustomerKycStatus } from '@shared/kycEngine';
 
 const SAMPLE_CUSTOMERS = [
   {
@@ -463,12 +464,102 @@ export function getDevPreviewFallbackResponse<T>(path: string, method = 'GET'): 
         },
         queue: SAMPLE_KYC_QUEUE,
       },
-      hasDemoData: true,
+      hasDemoData: false,
     } as T;
   }
 
   if (cleanPath === '/api/kyc/queue') {
-    return { queue: SAMPLE_KYC_QUEUE } as T;
+    const queryStr = path.split('?')[1] || '';
+    const statusParam = new URLSearchParams(queryStr).get('status') || 'ALL';
+    const filtered =
+      statusParam === 'ALL'
+        ? SAMPLE_KYC_QUEUE
+        : SAMPLE_KYC_QUEUE.filter((row) =>
+            statusParam === 'PENDING'
+              ? row.kyc_status === 'PENDING_VERIFICATION'
+              : row.kyc_status === statusParam,
+          );
+    return { queue: filtered } as T;
+  }
+
+  const kycCustMatch = cleanPath.match(/^\/api\/kyc\/customers\/(\d+)$/);
+  if (kycCustMatch) {
+    const id = Number(kycCustMatch[1]);
+    const cust = SAMPLE_CUSTOMERS.find((c) => c.id === id) || SAMPLE_CUSTOMERS[0];
+    const docs = [
+      {
+        id: 1,
+        customer_id: cust.id,
+        document_type: 'AADHAAR_FRONT',
+        file_name: 'aadhaar_front_sample.pdf',
+        file_type: 'application/pdf',
+        file_size: 245760,
+        upload_status: 'SUBMITTED' as const,
+        verification_status: cust.kyc_status === 'VERIFIED' ? ('APPROVED' as const) : ('PENDING' as const),
+        rejection_reason: null,
+        uploaded_at: '2026-12-08 10:15:00',
+        verified_by_name: cust.kyc_status === 'VERIFIED' ? 'Development Preview Admin' : null,
+        verified_at: cust.kyc_status === 'VERIFIED' ? '2026-12-08 14:00:00' : null,
+        version_number: 1,
+        masked_id_number: 'XXXX-XXXX-1201',
+        consent_recorded: 1,
+      },
+      {
+        id: 2,
+        customer_id: cust.id,
+        document_type: 'PAN_CARD',
+        file_name: 'pan_card_sample.pdf',
+        file_type: 'application/pdf',
+        file_size: 184320,
+        upload_status: 'SUBMITTED' as const,
+        verification_status: cust.kyc_status === 'VERIFIED' ? ('APPROVED' as const) : ('UNDER_REVIEW' as const),
+        rejection_reason: null,
+        uploaded_at: '2026-12-08 10:18:00',
+        verified_by_name: cust.kyc_status === 'VERIFIED' ? 'Development Preview Admin' : null,
+        verified_at: cust.kyc_status === 'VERIFIED' ? '2026-12-08 14:05:00' : null,
+        version_number: 1,
+        masked_id_number: 'ABCDE****F',
+        consent_recorded: 1,
+      },
+    ];
+    const categories = DEFAULT_KYC_CATEGORIES.map((c, idx) => ({ id: idx + 1, ...c }));
+    const evaluation = evaluateCustomerKycStatus({
+      identityMode: 'AADHAAR_AND_PAN',
+      categories,
+      currentDocuments: docs.map((d) => ({
+        documentType: d.document_type,
+        uploadStatus: d.upload_status,
+        verificationStatus: d.verification_status,
+      })),
+    });
+    return {
+      customer: {
+        id: cust.id,
+        customerCode: cust.customer_code,
+        fullName: cust.full_name,
+        kycStatus: cust.kyc_status,
+        identityMode: 'AADHAAR_AND_PAN',
+        alternativeIdType: null,
+        consentGiven: true,
+        consentAt: '2026-12-08 10:15:00',
+      },
+      evaluation,
+      categories,
+      documents: docs,
+      versionHistory: docs.map((d) => ({ ...d, is_current: 1 })),
+      auditLogs: [
+        {
+          id: 1,
+          customer_id: cust.id,
+          document_id: 1,
+          admin_username: 'dev-preview',
+          admin_name: 'Development Preview Admin',
+          action: 'KYC_PREVIEW_LOADED',
+          description: 'Sample KYC record loaded for preview mode.',
+          created_at: '2026-12-08 10:15:00',
+        },
+      ],
+    } as T;
   }
 
   if (cleanPath === '/api/kyc/categories') {
@@ -479,7 +570,23 @@ export function getDevPreviewFallbackResponse<T>(path: string, method = 'GET'): 
   }
 
   if (cleanPath === '/api/customers') {
-    return { customers: SAMPLE_CUSTOMERS } as T;
+    const queryStr = path.split('?')[1] || '';
+    const params = new URLSearchParams(queryStr);
+    const search = (params.get('search') || '').trim().toLowerCase();
+    const status = (params.get('status') || '').trim().toUpperCase();
+    const filtered = SAMPLE_CUSTOMERS.filter((c) => {
+      if (status && status !== 'ALL' && c.status !== status) return false;
+      if (
+        search &&
+        !c.full_name.toLowerCase().includes(search) &&
+        !c.customer_code.toLowerCase().includes(search) &&
+        !c.mobile.includes(search)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return { customers: filtered } as T;
   }
 
   const customerMatch = cleanPath.match(/^\/api\/customers\/(\d+)$/);
@@ -516,6 +623,44 @@ export function getDevPreviewFallbackResponse<T>(path: string, method = 'GET'): 
 
   if (cleanPath === '/api/fixed-chit/memberships') {
     return { memberships: SAMPLE_FIXED_MEMBERSHIPS } as T;
+  }
+
+  const fixedMembershipMatch = cleanPath.match(/^\/api\/fixed-chit\/memberships\/(\d+)$/);
+  if (fixedMembershipMatch) {
+    const id = Number(fixedMembershipMatch[1]);
+    const membership =
+      SAMPLE_FIXED_MEMBERSHIPS.find((m) => m.id === id) || SAMPLE_FIXED_MEMBERSHIPS[0];
+    const preview = generateFixedRegistrationPreview(
+      membership.series_code as 'A' | 'B' | 'C' | 'D',
+      membership.withdrawal_month,
+      FIXED_SCHEDULE_DATA,
+    );
+    return {
+      membership,
+      dues: preview.schedule.map((row, idx) => ({
+        id: idx + 1,
+        month_number: row.monthNumber,
+        due_date: `2026-${String(((6 + row.monthNumber - 1) % 12) + 1).padStart(2, '0')}-01`,
+        installment_type: row.installmentType,
+        installment_paise: row.installmentPaise,
+        amount_paid_paise: row.monthNumber <= 5 ? row.installmentPaise : 0,
+        status: row.monthNumber <= 5 ? 'PAID' : 'PENDING',
+        is_withdrawal_month: row.isWithdrawalMonth ? 1 : 0,
+      })),
+      payout:
+        membership.payout_status === 'PAID'
+          ? { payout_code: 'PAYOUT-FX-00001', payout_date: '2026-08-05', payment_method: 'BANK_TRANSFER' }
+          : null,
+    } as T;
+  }
+
+  if (cleanPath === '/api/fixed-chit/preview') {
+    const queryStr = path.split('?')[1] || '';
+    const params = new URLSearchParams(queryStr);
+    const seriesCode = (params.get('seriesCode') || 'A') as 'A' | 'B' | 'C' | 'D';
+    const withdrawalMonth = Number(params.get('withdrawalMonth') || 7);
+    const preview = generateFixedRegistrationPreview(seriesCode, withdrawalMonth, FIXED_SCHEDULE_DATA);
+    return { preview } as T;
   }
 
   if (cleanPath === '/api/bid-chit/schemes') {

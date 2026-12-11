@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, setApiPreviewMode } from '@/lib/api';
 import type { AuthUser, PermissionKey } from '@shared/types';
 
 interface AuthContextValue {
@@ -23,7 +23,7 @@ const DEV_PREVIEW_ADMIN_USER: AuthUser = {
   email: 'preview@localhost.local',
   roleId: 0,
   roleName: 'SUPER_ADMIN',
-  roleDisplayName: 'Super Admin (Preview)',
+  roleDisplayName: import.meta.env.DEV ? 'Super Admin (Dev Preview)' : 'Read-Only Sample Preview',
   permissions: [
     'customers.view',
     'customers.manage',
@@ -54,13 +54,13 @@ const DEV_PREVIEW_ADMIN_USER: AuthUser = {
 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(import.meta.env.DEV ? DEV_PREVIEW_ADMIN_USER : null);
-  const [loading, setLoading] = useState(!import.meta.env.DEV);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
   const [needsInitialSetup, setNeedsInitialSetup] = useState(false);
-  const [isDevPreview, setIsDevPreview] = useState(import.meta.env.DEV);
+  const [isDevPreview, setIsDevPreview] = useState(false);
 
   const enterDevPreview = useCallback(() => {
-    if (!import.meta.env.DEV) return;
+    setApiPreviewMode(true);
     setIsDevPreview(true);
     setUser(DEV_PREVIEW_ADMIN_USER);
     setNeedsInitialSetup(false);
@@ -69,6 +69,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     setLoading(true);
+    setApiPreviewMode(false);
+    setIsDevPreview(false);
     try {
       const status = await api.get<{ needsInitialSetup: boolean }>('/api/auth/status');
       setNeedsInitialSetup(status.needsInitialSetup);
@@ -77,7 +79,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const me = await api.get<{ user: AuthUser }>('/api/auth/me');
-      setIsDevPreview(false);
       setUser(me.user);
     } catch {
       setUser(null);
@@ -87,15 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (import.meta.env.DEV) {
-      // Temporary local-dev-only bypass: open Admin Dashboard directly without login.
-      enterDevPreview();
-      return;
-    }
     void refreshSession();
-  }, [enterDevPreview, refreshSession]);
+  }, [refreshSession]);
 
   const login = async (identifier: string, password: string) => {
+    setApiPreviewMode(false);
     const res = await api.post<{ user: AuthUser }>('/api/auth/login', { identifier, password });
     setIsDevPreview(false);
     setUser(res.user);
@@ -108,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await api.post('/api/auth/logout');
       }
     } finally {
+      setApiPreviewMode(false);
       setIsDevPreview(false);
       setUser(null);
     }
