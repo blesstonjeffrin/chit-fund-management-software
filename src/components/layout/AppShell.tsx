@@ -78,7 +78,7 @@ export function AppShell({
   hasDemoData?: boolean;
   children: React.ReactNode;
 }) {
-  const { user, logout } = useAuth();
+  const { user, isDevPreview, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -251,7 +251,14 @@ export function AppShell({
                   </>
                 )}
               </div>
-              <h1 className="text-base font-bold text-[#182230] truncate">{activeNav.label}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold text-[#182230] truncate">{activeNav.label}</h1>
+                {import.meta.env.DEV && isDevPreview && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40 shrink-0">
+                    DEVELOPMENT PREVIEW MODE
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

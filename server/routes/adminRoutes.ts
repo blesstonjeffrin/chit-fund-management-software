@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/database';
 import {
+  getActorUserId,
   hashPassword,
   recordAuditLog,
   requireAuth,
@@ -372,7 +373,7 @@ adminRouter.post(
   requireAuth,
   requirePermission('settings.manage'),
   (req: AuthenticatedRequest, res) => {
-    const result = seedDemoData(req.user!.id);
+    const result = seedDemoData(getActorUserId(req.user));
     recordAuditLog({
       user: req.user,
       action: 'DEMO_DATA_SEEDED',

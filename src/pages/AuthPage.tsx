@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 
 export function AuthPage() {
-  const { needsInitialSetup, login, refreshSession } = useAuth();
+  const { needsInitialSetup, login, refreshSession, enterDevPreview } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -222,6 +222,14 @@ export function AuthPage() {
         <p className="text-center text-[11px] text-[#758195] mt-4">
           All financial transactions use integer paise arithmetic and full audit logging.
         </p>
+
+        {import.meta.env.DEV && (
+          <div className="mt-4 flex justify-center">
+            <Button variant="secondary" size="sm" onClick={enterDevPreview}>
+              Admin (Development Preview) → Open Dashboard
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

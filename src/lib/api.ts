@@ -10,20 +10,38 @@ export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(path, {
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const devHeaders: Record<string, string> = import.meta.env.DEV ? { 'X-Dev-Preview': '1' } : {};
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  try {
+    const res = await fetch(path, {
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...devHeaders,
+        ...(options.headers || {}),
+      },
+      ...options,
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (import.meta.env.DEV && res.status >= 500) {
+        const { getDevPreviewFallbackResponse } = await import('./devPreviewFallback');
+        const fallback = getDevPreviewFallbackResponse<T>(path, method);
+        if (fallback !== null) return fallback;
+      }
+      throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    }
+    return data as T;
+  } catch (err) {
+    if (import.meta.env.DEV && !(err instanceof ApiError)) {
+      const { getDevPreviewFallbackResponse } = await import('./devPreviewFallback');
+      const fallback = getDevPreviewFallbackResponse<T>(path, method);
+      if (fallback !== null) return fallback;
+    }
+    throw err;
   }
-  return data as T;
 }
 
 export const api = {

@@ -13,7 +13,7 @@ import type {
   KycIdentityMode,
   KycVerificationStatus,
 } from '../../shared/types';
-import { recordAuditLog } from '../security/auth';
+import { getActorUserId, recordAuditLog } from '../security/auth';
 import { deletePrivateKycFile } from './kycStorageService';
 
 export function loadKycCategories(): KycDocumentCategory[] {
@@ -72,7 +72,7 @@ export function recordKycAudit(params: {
   ).run(
     params.customerId,
     params.documentId ?? null,
-    params.adminId ?? params.user?.id ?? null,
+    params.adminId !== undefined ? (params.adminId && params.adminId > 0 ? params.adminId : null) : getActorUserId(params.user),
     params.action,
     params.description,
   );
@@ -269,7 +269,7 @@ export function saveUploadedCustomerDocument(params: {
         params.fileName,
         params.fileType,
         params.fileSize,
-        params.user.id,
+        getActorUserId(params.user),
         nextVersion,
         params.maskedIdNumber,
         params.consentRecorded ? 1 : 0,
@@ -404,7 +404,7 @@ export function reviewCustomerDocument(params: {
            verified_by = ?, verified_at = CASE WHEN ? IN ('APPROVED','REJECTED') THEN datetime('now') ELSE verified_at END,
            updated_at = datetime('now')
        WHERE id = ?`,
-    ).run(params.decision, reasonText, params.user.id, params.decision, doc.id);
+    ).run(params.decision, reasonText, getActorUserId(params.user), params.decision, doc.id);
 
     const evaluation = recalculateAndSyncCustomerKyc(doc.customer_id);
 

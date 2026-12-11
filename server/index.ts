@@ -19,6 +19,7 @@ import { requireAuth } from './security/auth';
 initializeDatabase();
 
 export const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4000);
 
 app.use(
@@ -97,9 +98,9 @@ app.get('/api/search', requireAuth, (req, res) => {
   });
 });
 
-// Serve built frontend in production
+// Serve built frontend in non-serverless production
 const distPath = path.resolve(process.cwd(), 'dist');
-if (fs.existsSync(distPath)) {
+if (!process.env.VERCEL && fs.existsSync(distPath)) {
   app.use(express.static(distPath));
   app.get('/{*splat}', (_req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
@@ -111,8 +112,10 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(500).json({ error: 'Internal server error' });
 });
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`ChitFlow Pro API listening on http://localhost:${PORT}`);
   });
 }
+
+export default app;

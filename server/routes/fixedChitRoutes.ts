@@ -8,6 +8,7 @@ import {
 } from '../../shared/fixedChitEngine';
 import type { FixedScheduleRow, FixedSeriesCode } from '../../shared/types';
 import {
+  getActorUserId,
   recordAuditLog,
   requireAuth,
   requirePermission,
@@ -426,7 +427,7 @@ fixedChitRouter.post(
           d.paymentMethod,
           d.transactionRef || null,
           d.notes || null,
-          req.user!.id,
+          getActorUserId(req.user),
         );
 
       db.prepare(

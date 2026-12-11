@@ -6,6 +6,7 @@ import { addMonthsIsoDate } from '../../shared/fixedChitEngine';
 import type { RoundingPolicy } from '../../shared/money';
 import type { BidMethod, BidScheme, BidStandardScheduleRow } from '../../shared/types';
 import {
+  getActorUserId,
   recordAuditLog,
   requireAuth,
   requirePermission,
@@ -525,7 +526,7 @@ bidChitRouter.post(
         calc.individualDividendPaise,
         calc.installmentPaise,
         JSON.stringify(snapshot),
-        req.user!.id,
+        getActorUserId(req.user),
         monthRecord.id,
       );
 
@@ -751,7 +752,7 @@ bidChitRouter.post(
           d.paymentMethod,
           d.transactionRef || null,
           d.notes || null,
-          req.user!.id,
+          getActorUserId(req.user),
         );
       return Number(insert.lastInsertRowid);
     });

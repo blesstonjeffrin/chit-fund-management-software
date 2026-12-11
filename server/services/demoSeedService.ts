@@ -9,7 +9,8 @@ import { BID_1L_STANDARD_SCHEDULE } from '../../shared/bidChitData';
  * so evaluators can test workflows against actual database rows.
  * Never fabricates numbers in the UI.
  */
-export function seedDemoData(userId: number): { created: boolean; message: string } {
+export function seedDemoData(userId: number | null): { created: boolean; message: string } {
+  const actorUserId = userId && userId > 0 ? userId : null;
   const existing = db.prepare('SELECT COUNT(*) as cnt FROM customers WHERE is_demo = 1').get() as {
     cnt: number;
   };
@@ -129,8 +130,8 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
               row.installmentPaise,
               dueDate,
               `DEMO-UPI-${pCode}`,
-              userId,
-              userId,
+              actorUserId,
+              actorUserId,
             );
           const payId = Number(pRes.lastInsertRowid);
           const maxRcp = (db.prepare('SELECT COALESCE(MAX(id), 0) as m FROM receipts').get() as { m: number }).m;
@@ -146,7 +147,7 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
             row.installmentPaise,
             `DEMO-UPI-${pCode}`,
             dueDate,
-            userId,
+            actorUserId,
           );
         }
       }
@@ -162,7 +163,7 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
     db.prepare(
       `INSERT INTO payouts (payout_code, chit_category, customer_id, fixed_customer_id, month_number, payout_amount_paise, payout_date, payment_method, transaction_ref, status, notes, recorded_by, is_demo)
        VALUES (?, 'FIXED', ?, ?, 2, 9600000, '2026-08-05', 'BANK_TRANSFER', 'DEMO-NEFT-001', 'PAID', 'Demo Month 2 Fixed Chit Payout', ?, 1)`,
-    ).run(`PAYOUT-FX-${String(maxPo + 1).padStart(5, '0')}`, customerIds[1], fc2Id, userId);
+    ).run(`PAYOUT-FX-${String(maxPo + 1).padStart(5, '0')}`, customerIds[1], fc2Id, actorUserId);
     db.prepare(`UPDATE fixed_customers SET payout_status = 'PAID', payout_paid_date = '2026-08-05' WHERE id = ?`).run(fc2Id);
 
     // 2. Bid Chit Demo Group (₹3 Lakh Live Auction, 20 members)
@@ -218,7 +219,7 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
             calc.individualDividendPaise,
             calc.installmentPaise,
             JSON.stringify(calc),
-            userId,
+            actorUserId,
           );
         const bidMonthId = Number(bmMonth.lastInsertRowid);
         db.prepare(`UPDATE bid_members SET has_won = 1, won_month = 1 WHERE id = ?`).run(bidMemberIds[3]);
@@ -242,7 +243,7 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
         db.prepare(
           `INSERT INTO payouts (payout_code, chit_category, customer_id, bid_month_id, month_number, payout_amount_paise, payout_date, payment_method, transaction_ref, status, notes, recorded_by, is_demo)
            VALUES (?, 'BID', ?, ?, 1, ?, '2026-09-07', 'BANK_TRANSFER', 'DEMO-NEFT-BD01', 'PAID', 'Demo Month 1 Bid Chit Winner Payout', ?, 1)`,
-        ).run(`PAYOUT-BD-${String(maxPo2 + 1).padStart(5, '0')}`, customerIds[3], bidMonthId, calc.payoutPaise, userId);
+        ).run(`PAYOUT-BD-${String(maxPo2 + 1).padStart(5, '0')}`, customerIds[3], bidMonthId, calc.payoutPaise, actorUserId);
       } else if (m === 2) {
         const calc = calculateBidMonth({
           scheme: scheme3L,
@@ -254,7 +255,7 @@ export function seedDemoData(userId: number): { created: boolean; message: strin
             `INSERT INTO bid_month (bid_group_id, month_number, due_date, auction_date, is_reserved, installment_paise, status, snapshot_json, finalized_by, finalized_at)
              VALUES (?, 2, ?, '2026-10-05', 1, ?, 'FINALIZED', ?, ?, datetime('now'))`,
           )
-          .run(bgId, dueDate, calc.installmentPaise, JSON.stringify(calc), userId);
+          .run(bgId, dueDate, calc.installmentPaise, JSON.stringify(calc), actorUserId);
         const bidMonthId = Number(bmMonth.lastInsertRowid);
         bidMemberIds.forEach((bmId, idx) => {
           db.prepare(

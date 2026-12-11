@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-const PRIVATE_KYC_ROOT =
-  process.env.KYC_STORAGE_DIR || path.resolve(process.cwd(), 'private_storage', 'kyc');
+const defaultKycRoot = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'private_storage', 'kyc')
+  : path.resolve(process.cwd(), 'private_storage', 'kyc');
+const PRIVATE_KYC_ROOT = process.env.KYC_STORAGE_DIR || defaultKycRoot;
 
 fs.mkdirSync(PRIVATE_KYC_ROOT, { recursive: true });
 

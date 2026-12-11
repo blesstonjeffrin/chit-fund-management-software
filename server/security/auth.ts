@@ -6,6 +6,105 @@ import type { AuthUser, PermissionKey, UserRoleName } from '../../shared/types';
 const SESSION_COOKIE_NAME = 'chitflow_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
+const DEV_PREVIEW_FALLBACK_PERMISSIONS: PermissionKey[] = [
+  'customers.view',
+  'customers.manage',
+  'kyc.view',
+  'kyc.verify',
+  'fixed_chit.view',
+  'fixed_chit.manage',
+  'bid_chit.view',
+  'bid_chit.manage',
+  'bid_chit.auction',
+  'payments.view',
+  'payments.record',
+  'payments.verify',
+  'payments.reverse',
+  'payouts.manage',
+  'receipts.view',
+  'reports.view',
+  'reports.export',
+  'notifications.view',
+  'notifications.manage',
+  'users.manage',
+  'audit.view',
+  'settings.manage',
+];
+
+/**
+ * Development preview bypass is strictly limited to local non-production, non-test runs.
+ */
+export function isLocalDevPreviewAllowed(): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.NODE_ENV !== 'test' &&
+    !process.env.VERCEL &&
+    !process.env.VERCEL_ENV
+  );
+}
+
+export function getActorUserId(user?: AuthUser | null): number | null {
+  return user && user.id > 0 ? user.id : null;
+}
+
+function loadDevPreviewUser(): AuthUser {
+  const existing = db
+    .prepare(
+      `SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.is_active, u.last_login_at, u.created_at,
+              r.name as role_name, r.display_name as role_display_name, r.permissions_json
+       FROM users u
+       JOIN user_roles r ON r.id = u.role_id
+       WHERE u.is_active = 1
+       ORDER BY CASE WHEN r.name = 'SUPER_ADMIN' THEN 0 ELSE 1 END, u.id ASC
+       LIMIT 1`,
+    )
+    .get() as
+    | {
+        id: number;
+        username: string;
+        full_name: string;
+        email: string;
+        role_id: number;
+        is_active: number;
+        last_login_at: string | null;
+        created_at: string;
+        role_name: UserRoleName;
+        role_display_name: string;
+        permissions_json: string;
+      }
+    | undefined;
+
+  if (existing) {
+    return {
+      id: existing.id,
+      username: existing.username,
+      fullName: existing.full_name,
+      email: existing.email,
+      roleId: existing.role_id,
+      roleName: existing.role_name,
+      roleDisplayName: `${existing.role_display_name} (Dev Preview)`,
+      permissions: JSON.parse(existing.permissions_json) as PermissionKey[],
+      isActive: true,
+      lastLoginAt: existing.last_login_at,
+      createdAt: existing.created_at,
+    };
+  }
+
+  return {
+    id: 0,
+    username: 'dev-preview',
+    fullName: 'Development Preview Admin',
+    email: 'preview@localhost.local',
+    roleId: 0,
+    roleName: 'SUPER_ADMIN',
+    roleDisplayName: 'Development Preview',
+    permissions: DEV_PREVIEW_FALLBACK_PERMISSIONS,
+    isActive: true,
+    lastLoginAt: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
 // Ephemeral fallback secret for local dev only if SESSION_SECRET is unset
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -81,7 +180,12 @@ export function setSessionCookie(res: Response, token: string): void {
 }
 
 export function clearSessionCookie(res: Response): void {
-  res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+  });
 }
 
 export function loadUserById(userId: number): AuthUser | null {
@@ -138,6 +242,11 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   const token = cookieToken || bearerToken;
 
   if (!token) {
+    if (isLocalDevPreviewAllowed() && req.headers['x-dev-preview'] === '1') {
+      req.user = loadDevPreviewUser();
+      next();
+      return;
+    }
     res.status(401).json({ error: 'Authentication required' });
     return;
   }
@@ -184,7 +293,7 @@ export function recordAuditLog(params: {
     `INSERT INTO audit_logs (user_id, username, action, entity_type, entity_id, details_json, ip_address)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   ).run(
-    params.user?.id ?? null,
+    getActorUserId(params.user),
     params.user?.username ?? 'SYSTEM',
     params.action,
     params.entityType,

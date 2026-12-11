@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { FIXED_SCHEDULE_DATA, FIXED_SERIES_DATA } from '../../shared/fixedChitData';
@@ -6,7 +7,10 @@ import { BID_1L_STANDARD_SCHEDULE, BID_SCHEMES_DATA } from '../../shared/bidChit
 import { DEFAULT_KYC_CATEGORIES } from '../../shared/kycEngine';
 import type { PermissionKey } from '../../shared/types';
 
-const dbPath = process.env.SQLITE_DB_PATH || path.resolve(process.cwd(), 'data', 'chitfund.db');
+const defaultDbPath = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'chitfund.db')
+  : path.resolve(process.cwd(), 'data', 'chitfund.db');
+const dbPath = process.env.SQLITE_DB_PATH || defaultDbPath;
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 export const db = new DatabaseSync(dbPath);

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, runInTransaction } from '../db/database';
 import {
+  getActorUserId,
   recordAuditLog,
   requireAuth,
   requirePermission,
@@ -306,8 +307,8 @@ paymentRouter.post(
             d.paymentDate,
             d.transactionRef ? d.transactionRef.trim() : null,
             d.notes ? d.notes.trim() : null,
-            req.user!.id,
-            d.paymentStatus === 'COMPLETED' ? req.user!.id : null,
+            getActorUserId(req.user),
+            d.paymentStatus === 'COMPLETED' ? getActorUserId(req.user) : null,
           );
 
         const paymentId = Number(insertPay.lastInsertRowid);
@@ -325,7 +326,7 @@ paymentRouter.post(
             paymentMethod: d.paymentMethod,
             transactionRef: d.transactionRef ? d.transactionRef.trim() : null,
             issuedDate: d.paymentDate,
-            issuedBy: req.user!.id,
+            issuedBy: getActorUserId(req.user),
           });
 
           const customerRow = db
@@ -379,7 +380,7 @@ function createReceiptForPayment(params: {
   paymentMethod: string;
   transactionRef: string | null;
   issuedDate: string;
-  issuedBy: number;
+  issuedBy: number | null;
 }) {
   const settings = db
     .prepare('SELECT receipt_prefix, company_name, address, phone, email, receipt_footer_note FROM company_settings LIMIT 1')
@@ -550,7 +551,7 @@ paymentRouter.patch(
 
         db.prepare(
           `UPDATE payments SET payment_status = 'COMPLETED', verified_by = ?, updated_at = datetime('now') WHERE id = ?`,
-        ).run(req.user!.id, payment.id);
+        ).run(getActorUserId(req.user), payment.id);
 
         return createReceiptForPayment({
           paymentId: payment.id,
@@ -563,7 +564,7 @@ paymentRouter.patch(
           paymentMethod: payment.payment_method,
           transactionRef: payment.transaction_ref,
           issuedDate: payment.payment_date,
-          issuedBy: req.user!.id,
+          issuedBy: getActorUserId(req.user),
         });
       });
 
